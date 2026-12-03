@@ -23,20 +23,31 @@ def ocr(pdf, outdir, start=1, end=None):
     os.makedirs(outdir, exist_ok=True)
     doc = fitz.open(pdf)
     end = end or len(doc)
-    texts = []
     for pno in range(start - 1, min(end, len(doc))):
+        txt_path = os.path.join(outdir, f"page-{pno+1}.txt")
+        if os.path.exists(txt_path) and os.path.getsize(txt_path) > 0:
+            print(f"跳过已完成: 第{pno+1}页", flush=True)
+            continue
         img = os.path.join(outdir, f"page-{pno+1}.png")
-        doc[pno].get_pixmap(dpi=300).save(img)
+        if not os.path.exists(img):
+            doc[pno].get_pixmap(dpi=300).save(img)
         r = subprocess.run(
             ["tesseract", img, "stdout", "--tessdata-dir", TESSDATA,
              "-l", "chi_tra_vert", "--psm", "5"],
             capture_output=True, text=True)
-        texts.append(f"\n\n--- 第{pno+1}页 ---\n" + r.stdout.strip())
-        print(f"OCR 完成: 第{pno+1}页 ({len(r.stdout)} 字)")
+        with open(txt_path, "w", encoding="utf-8") as f:
+            f.write(r.stdout.strip())
+        print(f"OCR 完成: 第{pno+1}页 ({len(r.stdout)} 字)", flush=True)
+    parts = []
+    for pno in range(start - 1, min(end, len(doc))):
+        txt_path = os.path.join(outdir, f"page-{pno+1}.txt")
+        if os.path.exists(txt_path):
+            with open(txt_path, encoding="utf-8") as f:
+                parts.append(f"\n\n--- 第{pno+1}页 ---\n" + f.read())
     out = os.path.join(outdir, "raw.txt")
     with open(out, "w", encoding="utf-8") as f:
-        f.write("".join(texts))
-    print("raw.txt ->", out)
+        f.write("".join(parts))
+    print("raw.txt ->", out, flush=True)
 
 
 def to_simplified(text):
