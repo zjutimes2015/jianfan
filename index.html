@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简繁转换 — 繁体简体互转在线工具（免费，OpenCC 词组级转换）</title>
+<meta name="description" content="免费在线繁体简体互转工具：基于 OpenCC 词典词组级转换，支持台湾正体、香港繁体与标准繁体；支持文本粘贴与 txt/md/docx/PDF 文件转换。文字不出浏览器，隐私安全。">
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1a1a1a; --muted:#6b6b6b; --line:#e3e3de; --accent:#b03a2e; --accent-ink:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:28px 16px 8px; text-align:center; }
+  header h1 { margin:0 0 6px; font-size:28px; letter-spacing:.06em; }
+  header p { margin:0; color:var(--muted); font-size:14px; }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .seg button { border:0; background:transparent; padding:8px 16px; font-size:14px; cursor:pointer; color:var(--muted); }
+  .seg button.on { background:var(--accent); color:var(--accent-ink); }
+  select, .btn { font-size:14px; padding:8px 12px; border:1px solid var(--line); border-radius:999px; background:#fff; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  textarea { width:100%; min-height:170px; resize:vertical; border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; line-height:1.7; font-family:inherit; }
+  textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .count { color:var(--muted); font-size:13px; margin-left:auto; }
+  .drop { border:1.5px dashed var(--line); border-radius:12px; padding:22px; text-align:center; color:var(--muted); font-size:14px; }
+  .drop.over { border-color:var(--accent); color:var(--accent); }
+  .status { font-size:13px; color:var(--muted); margin-top:8px; min-height:18px; }
+  details { border-top:1px solid var(--line); padding:10px 0; }
+  summary { cursor:pointer; font-weight:600; font-size:15px; }
+  details p { color:#333; font-size:14px; line-height:1.8; }
+  footer { text-align:center; color:var(--muted); font-size:13px; padding:10px 16px 34px; }
+  .arrow { font-size:20px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>简 繁 转 换</h1>
+  <p>繁体 ↔ 简体互转 · OpenCC 词组级转换 · 文字不出浏览器</p>
+</header>
+<main>
+  <section class="card">
+    <div class="controls">
+      <div class="seg" id="dirSeg">
+        <button data-dir="t2s" class="on">繁 → 简</button>
+        <button data-dir="s2t">简 → 繁</button>
+      </div>
+      <select id="variant" title="繁体口径">
+        <option value="tw">台湾正体</option>
+        <option value="twp">台湾正体 + 台湾用词</option>
+        <option value="hk">香港繁体</option>
+        <option value="t">标准繁体</option>
+      </select>
+      <button class="btn" id="swapBtn" title="把结果放回输入框反向转换">⇄ 互换</button>
+    </div>
+    <textarea id="input" placeholder="把繁体或简体文本粘贴到这里，转换实时进行……"></textarea>
+    <div class="row">
+      <span class="arrow">↓</span>
+      <span style="font-size:14px;color:var(--muted)">转换结果</span>
+      <span class="count" id="count">0 字</span>
+    </div>
+    <textarea id="output" placeholder="结果会出现在这里，可直接编辑微调" style="margin-top:8px"></textarea>
+    <div class="row">
+      <button class="btn primary" id="copyBtn">复制结果</button>
+      <button class="btn" id="dlBtn">下载 .txt</button>
+      <button class="btn" id="clearBtn">清空</button>
+      <span class="status" id="status">词典加载中…</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 10px;font-size:18px">文件转换</h2>
+    <div class="drop" id="drop">
+      把文件拖到这里，或 <label style="color:var(--accent);cursor:pointer;text-decoration:underline">点击选择<input type="file" id="fileInput" accept=".txt,.md,.docx,.pdf" hidden></label><br>
+      支持 .txt / .md / .docx（保版式）/ .pdf（有文字层的 PDF，输出文本）· 文件不上传，在本地转换
+    </div>
+    <div class="status" id="fileStatus"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px;font-size:18px">使用说明</h2>
+    <p style="font-size:14px;line-height:1.8;color:#333;margin:0">
+      1. 选择转换方向与繁体口径（台湾正体 / 台湾用词 / 香港繁体 / 标准繁体）；<br>
+      2. 粘贴文本，转换实时完成——按词组选字，如「頭髮」→「头发」、「發展」→「发展」不会选错；<br>
+      3. 复制结果或下载文件。转换在你的浏览器里完成，文字不会上传到任何服务器。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px;font-size:18px">常见问题</h2>
+    <details><summary>转换准确吗？</summary><p>基于 OpenCC 词典按词组转换，绝大多数文本准确。人名、地名、公司名等专有名词可能不合预期，建议转换后人工过一遍。繁→简是多对一（發和髮都变发），往返转换不保证还原原文。</p></details>
+    <details><summary>台湾、香港、标准繁体有什么区别？</summary><p>字形习惯不同（如裡/裏、臺/台）；「台湾正体 + 台湾用词」还会把词汇本地化：软件→軟體、鼠标→滑鼠、打印机→印表機。读者在台湾选台湾口径，在香港选香港口径。</p></details>
+    <details><summary>我的文字会被上传吗？</summary><p>不会。词典首次加载后缓存在浏览器，转换全部本地完成，刷新即清空。</p></details>
+    <details><summary>扫描版 PDF 能转吗？</summary><p>扫描版 PDF 没有文字层，本工具处理不了（需要 OCR 识别）。有文字层的 PDF 可以抽取文本后转换。</p></details>
+  </section>
+</main>
+<footer>简繁转换 · 基于 OpenCC 开源词典 · 转换结果请人工复核专有名词</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+(function () {
+  var dir = 't2s';
+  var converters = {};
+  var input = document.getElementById('input');
+  var output = document.getElementById('output');
+  var variant = document.getElementById('variant');
+  var status = document.getElementById('status');
+  var count = document.getElementById('count');
+
+  function getConverter() {
+    var v = variant.value;
+    var from, to;
+    if (dir === 't2s') { from = (v === 'twp' ? 'tw' : v); to = 'cn'; }
+    else { from = 'cn'; to = v; }
+    var key = from + '>' + to;
+    if (!converters[key]) converters[key] = OpenCC.Converter({ from: from, to: to });
+    return converters[key];
+  }
+
+  function convert(text) {
+    if (!text) return '';
+    return getConverter()(text);
+  }
+
+  function run() {
+    var t = input.value;
+    count.textContent = t.length + ' 字';
+    if (!t) { output.value = ''; return; }
+    try { output.value = convert(t); }
+    catch (e) { status.textContent = '转换出错：' + e.message; }
+  }
+
+  document.getElementById('dirSeg').addEventListener('click', function (e) {
+    if (e.target.tagName !== 'BUTTON') return;
+    dir = e.target.dataset.dir;
+    this.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b === e.target); });
+    run();
+  });
+  variant.addEventListener('change', run);
+  input.addEventListener('input', run);
+
+  document.getElementById('swapBtn').addEventListener('click', function () {
+    if (!output.value) return;
+    input.value = output.value;
+    dir = (dir === 't2s' ? 's2t' : 't2s');
+    document.querySelectorAll('#dirSeg button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.dir === dir);
+    });
+    run();
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    if (!output.value) return;
+    navigator.clipboard.writeText(output.value).then(function () {
+      status.textContent = '已复制到剪贴板';
+    });
+  });
+
+  function download(name, blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  document.getElementById('dlBtn').addEventListener('click', function () {
+    if (!output.value) return;
+    download('converted.txt', new Blob([output.value], { type: 'text/plain;charset=utf-8' }));
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    input.value = ''; output.value = ''; count.textContent = '0 字';
+  });
+
+  // ---- file conversion ----
+  var drop = document.getElementById('drop');
+  var fileInput = document.getElementById('fileInput');
+  var fileStatus = document.getElementById('fileStatus');
+
+  function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
+
+  function handleFile(file) {
+    if (!file) return;
+    var ext = file.name.split('.').pop().toLowerCase();
+    fileStatus.textContent = '处理中：' + file.name;
+    if (ext === 'txt' || ext === 'md') {
+      file.text().then(function (t) {
+        download(baseName(file.name) + '-converted.' + ext,
+          new Blob([convert(t)], { type: 'text/plain;charset=utf-8' }));
+        fileStatus.textContent = '完成：' + file.name;
+      }).catch(function (e) { fileStatus.textContent = '失败：' + e.message; });
+    } else if (ext === 'docx') {
+      JSZip.loadAsync(file).then(function (zip) {
+        var parts = Object.keys(zip.files).filter(function (p) {
+          return /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/.test(p);
+        });
+        return Promise.all(parts.map(function (p) {
+          return zip.file(p).async('string').then(function (xml) {
+            var doc = new DOMParser().parseFromString(xml, 'application/xml');
+            var nodes = doc.getElementsByTagName('w:t');
+            for (var i = 0; i < nodes.length; i++) {
+              if (nodes[i].textContent) nodes[i].textContent = convert(nodes[i].textContent);
+            }
+            zip.file(p, new XMLSerializer().serializeToString(doc));
+          });
+        })).then(function () { return zip.generateAsync({ type: 'blob' }); });
+      }).then(function (blob) {
+        download(baseName(file.name) + '-converted.docx', blob);
+        fileStatus.textContent = '完成：' + file.name + '（版式已保留）';
+      }).catch(function (e) { fileStatus.textContent = '失败：' + e.message; });
+    } else if (ext === 'pdf') {
+      file.arrayBuffer().then(function (buf) {
+        return pdfjsLib.getDocument({ data: buf }).promise;
+      }).then(function (pdf) {
+        var pages = [];
+        var chain = Promise.resolve();
+        for (var i = 1; i <= pdf.numPages; i++) {
+          (function (n) {
+            chain = chain.then(function () {
+              return pdf.getPage(n).then(function (page) { return page.getTextContent(); })
+                .then(function (tc) {
+                  pages.push(tc.items.map(function (it) { return it.str; }).join(''));
+                });
+            });
+          })(i);
+        }
+        return chain.then(function () { return pages.join('\n\n'); });
+      }).then(function (text) {
+        if (!text.trim()) {
+          fileStatus.textContent = '这个 PDF 没有文字层（扫描版），本工具处理不了，需要 OCR。';
+          return;
+        }
+        download(baseName(file.name) + '-converted.txt',
+          new Blob([convert(text)], { type: 'text/plain;charset=utf-8' }));
+        fileStatus.textContent = '完成：' + file.name + '（已抽取文本并转换）';
+      }).catch(function (e) { fileStatus.textContent = '失败：' + e.message; });
+    } else {
+      fileStatus.textContent = '不支持的格式：.' + ext;
+    }
+  }
+
+  fileInput.addEventListener('change', function () { handleFile(fileInput.files[0]); });
+  ['dragover', 'dragenter'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) { handleFile(e.dataTransfer.files[0]); });
+
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  }
+
+  try {
+    getConverter();
+    status.textContent = '就绪';
+  } catch (e) {
+    status.textContent = '词典加载失败，请刷新重试';
+  }
+})();
+</script>
+</body>
+</html>
